@@ -3,10 +3,12 @@ package grpc
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 
 	proto "github.com/webitel/logger/api/logger"
+	grpcerrors "github.com/webitel/logger/internal/handler/grpc/errors"
 	"github.com/webitel/logger/internal/handler/grpc/utils"
 	"github.com/webitel/logger/internal/model"
 	"go.opentelemetry.io/otel/attribute"
@@ -220,10 +222,14 @@ func (s *ConfigService) DeleteConfig(ctx context.Context, in *proto.DeleteConfig
 }
 
 func ConvertUpdateConfigMessageToModel(in *proto.UpdateConfigRequest) (*model.Config, error) {
+	if err := checkVersionKeep(in.GetVersionKeep()); err != nil {
+		return nil, err
+	}
 	config := &model.Config{
 		Id:          int(in.GetConfigId()),
 		Enabled:     in.GetEnabled(),
 		DaysToStore: int(in.GetDaysToStore()),
+		VersionKeep: int(in.GetVersionKeep()),
 		Period:      int(in.GetPeriod()),
 		Description: &in.Description,
 		Storage:     utils.UnmarshalLookup(in.GetStorage(), &model.Storage{}),
@@ -232,10 +238,14 @@ func ConvertUpdateConfigMessageToModel(in *proto.UpdateConfigRequest) (*model.Co
 }
 
 func ConvertPatchConfigMessageToModel(in *proto.PatchConfigRequest) (*model.Config, error) {
+	if err := checkVersionKeep(in.GetVersionKeep()); err != nil {
+		return nil, err
+	}
 	config := &model.Config{
 		Id:          int(in.GetConfigId()),
 		Enabled:     in.GetEnabled(),
 		DaysToStore: int(in.GetDaysToStore()),
+		VersionKeep: int(in.GetVersionKeep()),
 		Period:      int(in.GetPeriod()),
 		Description: &in.Description,
 		Storage:     utils.UnmarshalLookup(in.GetStorage(), &model.Storage{}),
@@ -247,15 +257,27 @@ func (s *ConfigService) ConvertCreateConfigMessageToModel(in *proto.CreateConfig
 	if in.GetDaysToStore() <= 0 {
 		return nil, errors.New("days to store should be greater than one")
 	}
+	if err := checkVersionKeep(in.GetVersionKeep()); err != nil {
+		return nil, err
+	}
 	config := &model.Config{
 		Enabled:     in.GetEnabled(),
 		DaysToStore: int(in.GetDaysToStore()),
+		VersionKeep: int(in.GetVersionKeep()),
 		Period:      int(in.GetPeriod()),
 		Description: &in.Description,
 		Storage:     &model.Storage{},
 		Object:      utils.UnmarshalLookup(in.GetObject(), &model.Object{}),
 	}
 	return config, nil
+}
+
+// checkVersionKeep validates the number of latest records kept per object.
+func checkVersionKeep(v int32) error {
+	if v < 0 || v > model.MaxVersionKeep {
+		return grpcerrors.NewBadRequestError("app.api_config.check_args.version_keep.error", fmt.Sprintf("version_keep should be between 0 and %d", model.MaxVersionKeep))
+	}
+	return nil
 }
 
 func (s *ConfigService) Marshal(models ...*model.Config) ([]*proto.Config, error) {
@@ -265,6 +287,7 @@ func (s *ConfigService) Marshal(models ...*model.Config) ([]*proto.Config, error
 			Id:          int32(in.Id),
 			Enabled:     in.Enabled,
 			DaysToStore: int32(in.DaysToStore),
+			VersionKeep: int32(in.VersionKeep),
 			Period:      int32(in.Period),
 			Storage:     utils.MarshalLookup(in.Storage),
 			Object:      utils.MarshalLookup(in.Object),

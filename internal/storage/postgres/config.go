@@ -25,6 +25,7 @@ var (
 		model.ConfigFields.Id:              "object_config.id",
 		model.ConfigFields.Enabled:         "object_config.enabled",
 		model.ConfigFields.DaysToStore:     "object_config.days_to_store",
+		model.ConfigFields.VersionKeep:     "object_config.version_keep",
 		model.ConfigFields.Period:          "object_config.period",
 		model.ConfigFields.NextUploadOn:    "object_config.next_upload_on",
 		model.ConfigFields.DomainId:        "object_config.domain_id",
@@ -45,6 +46,7 @@ var (
 		model.ConfigFields.Id:              "object_config.id",
 		model.ConfigFields.Enabled:         "object_config.enabled",
 		model.ConfigFields.DaysToStore:     "object_config.days_to_store",
+		model.ConfigFields.VersionKeep:     "object_config.version_keep",
 		model.ConfigFields.Period:          "object_config.period",
 		model.ConfigFields.NextUploadOn:    "object_config.next_upload_on",
 		model.ConfigFields.Object:          "object.name",
@@ -89,6 +91,7 @@ func (c *Config) Update(ctx context.Context, conf *model.Config, fields []string
 		fields = []string{
 			model.ConfigFields.Enabled,
 			model.ConfigFields.DaysToStore,
+			model.ConfigFields.VersionKeep,
 			model.ConfigFields.Period,
 			model.ConfigFields.NextUploadOn,
 			model.ConfigFields.Storage,
@@ -101,6 +104,8 @@ func (c *Config) Update(ctx context.Context, conf *model.Config, fields []string
 			base = base.Set("enabled", conf.Enabled)
 		case model.ConfigFields.DaysToStore:
 			base = base.Set("days_to_store", conf.DaysToStore)
+		case model.ConfigFields.VersionKeep:
+			base = base.Set("version_keep", conf.VersionKeep)
 		case model.ConfigFields.Period:
 			base = base.Set("period", conf.Period)
 		case model.ConfigFields.NextUploadOn:
@@ -125,6 +130,7 @@ func (c *Config) Update(ctx context.Context, conf *model.Config, fields []string
 			   p.updated_at,
 			   p.updated_by updated_by_id,
 			   p.days_to_store,
+			   p.version_keep,
 			   p.period,
 			   p.next_upload_on,
 			   p.storage_id,
@@ -151,8 +157,8 @@ func (c *Config) Insert(ctx context.Context, conf *model.Config) (*model.Config,
 	var config model.Config
 	err := pgxscan.Get(ctx, db, &config,
 		`with p as (INSERT INTO
-					logger.object_config (enabled, days_to_store, period, next_upload_on, storage_id, domain_id, object_id, created_by, description)
-					VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+					logger.object_config (enabled, days_to_store, period, next_upload_on, storage_id, domain_id, object_id, created_by, description, version_keep)
+					VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 					RETURNING *)
 				select p.id,
 					   p.enabled,
@@ -163,6 +169,7 @@ func (c *Config) Insert(ctx context.Context, conf *model.Config) (*model.Config,
 					   p.updated_at,
 					   p.updated_by updated_by_id,
 					   p.days_to_store,
+					   p.version_keep,
 					   p.period,
 					   p.next_upload_on,
 					   p.storage_id,
@@ -181,7 +188,8 @@ func (c *Config) Insert(ctx context.Context, conf *model.Config) (*model.Config,
 		conf.DomainId,
 		conf.Object.GetId(),
 		conf.Author.GetId(),
-		conf.Description)
+		conf.Description,
+		conf.VersionKeep)
 	if err != nil {
 		return nil, err
 	}
@@ -360,14 +368,14 @@ func (c *Config) InsertPreconfiguredLoggersConfig(ctx context.Context, cmd *mode
 			limit 1
 		),
 		object_ids as (
-			select distinct on (wc.name) wc.id
+			select distinct on (wc.name) wc.id, wc.name
 			from directory.wbt_class wc
 			where wc.dc = @DomainID
 			and wc.name = any(@AvailableNames)
 			order by wc.name, wc.id
 		)
 		insert into logger.object_config (
-			"enabled", "days_to_store", "period", "domain_id", "created_at", "created_by", "object_id", "description", "next_upload_on"
+			"enabled", "days_to_store", "period", "domain_id", "created_at", "created_by", "object_id", "description", "next_upload_on", "version_keep"
 		)
 		select
 			false,
@@ -378,7 +386,8 @@ func (c *Config) InsertPreconfiguredLoggersConfig(ctx context.Context, cmd *mode
 			u.id,
 			o.id,
 			'',
-			now() + interval '7 days'
+			now() + interval '7 days',
+			case when o.name = 'schema' then 10 else 0 end
 		from object_ids o
 		cross join created_by_user u
 		where not exists (

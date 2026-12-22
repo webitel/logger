@@ -4,16 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/georgysavva/scany/v2/pgxscan"
 	"github.com/jackc/pgx/v5"
-	"github.com/webitel/logger/internal/storage"
-
-	sq "github.com/Masterminds/squirrel"
 	"github.com/lib/pq"
+
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
+
 	"github.com/webitel/logger/internal/model"
+	"github.com/webitel/logger/internal/storage"
 )
 
 type Config struct {
@@ -57,6 +58,31 @@ var (
 		model.ConfigFields.Description:     "object_config.description",
 		model.ConfigFields.LastUploadedLog: "object_config.last_uploaded_log_id",
 	}
+	configFieldsSortMap = map[string]string{
+		model.ConfigFields.Id:              "object_config.id",
+		model.ConfigFields.Enabled:         "object_config.enabled",
+		model.ConfigFields.DaysToStore:     "object_config.days_to_store",
+		model.ConfigFields.Period:          "object_config.period",
+		model.ConfigFields.NextUploadOn:    "object_config.next_upload_on",
+		model.ConfigFields.DomainId:        "object_config.domain_id",
+		model.ConfigFields.CreatedAt:       "object_config.created_at",
+		model.ConfigFields.CreatedBy:       "object_config.created_by",
+		model.ConfigFields.UpdatedAt:       "object_config.updated_at",
+		model.ConfigFields.UpdatedBy:       "object_config.updated_by",
+		model.ConfigFields.Description:     "object_config.description",
+		model.ConfigFields.LastUploadedLog: "object_config.last_uploaded_log_id",
+		model.ConfigFields.LogsCount:       "logs_count",
+		model.ConfigFields.LogsSize:        "logs_size",
+
+		// Lookup columns -- order by name
+		model.ConfigFields.Object:  "object.name",
+		model.ConfigFields.Storage: "storage.name",
+	}
+
+	configSorter = order.New(
+		order.Columns(configFieldsSortMap),
+		order.WithDefaults(order.Field{Name: model.ConfigFields.Object, Dir: order.Asc}),
+	)
 )
 
 // region CONSTRUCTOR
@@ -331,7 +357,13 @@ func (c *Config) Select(ctx context.Context, opt *model.SearchOptions, rbac *mod
 	if err != nil {
 		return nil, err
 	}
-	base, err := storage.ApplyFiltersToBuilderBulk(c.GetQueryBaseFromSearchOptions(opt, rbac), configFieldsFilterMap, filters)
+
+	query, err := c.GetQueryBaseFromSearchOptions(opt, rbac)
+	if err != nil {
+		return nil, err
+	}
+
+	base, err := storage.ApplyFiltersToBuilderBulk(query, configFieldsFilterMap, filters)
 	if err != nil {
 		return nil, err
 	}
@@ -410,61 +442,38 @@ func (c *Config) InsertPreconfiguredLoggersConfig(ctx context.Context, cmd *mode
 
 // region SYSTEM FUNCTIONS
 
-func configDefaultOrder() string { return "object_name" }
-
-func GetConfigSort(s *model.SearchOptions) string {
-	if s.Sort == "" {
-		return configDefaultOrder()
-	}
-
-	splitted := strings.Split(s.Sort, ":")
-	if len(splitted) != 2 {
-		return configDefaultOrder()
-	}
-
-	order := splitted[0]
-	column := splitted[1]
-
-	switch column {
-	case model.ConfigFields.Object:
-		column = "object_name"
-	case model.ConfigFields.Storage:
-		column = "storage_name"
-	}
-
-	return column + " " + order
-}
-
-func (c *Config) GetQueryBaseFromSearchOptions(opt *model.SearchOptions, rbac *model.RbacOptions) sq.SelectBuilder {
-	var fields []string
-
+func (c *Config) GetQueryBaseFromSearchOptions(opt *model.SearchOptions, rbac *model.RbacOptions) (sq.SelectBuilder, error) {
 	if opt == nil {
-		return c.GetQueryBase(c.getFields(), rbac)
+		return c.GetQueryBase(c.getFields(), rbac), nil
 	}
-	for _, v := range opt.Fields {
-		if columnName, ok := configFieldsSelectMap[v]; ok {
-			fields = append(fields, columnName)
-		} else {
-			fields = append(fields, v)
-		}
+
+	fields, err := selectColumns(configFieldsSelectMap, opt.Fields)
+	if err != nil {
+		return sq.SelectBuilder{}, err
 	}
+
 	if len(fields) == 0 {
-		fields = append(fields,
-			c.getFields()...)
+		fields = c.getFields()
 	}
+
 	base := c.GetQueryBase(fields, rbac)
 	if opt.Search != "" {
 		base = base.Where(sq.ILike{"object.name": opt.Search + "%"})
 	}
 
-	base = base.OrderBy(GetConfigSort(opt))
+	clause, err := orderBy(configSorter, opt.Sort)
+	if err != nil {
+		return sq.SelectBuilder{}, err
+	}
+
+	base = base.OrderBy(clause)
 
 	if opt.Size > 0 {
 		offset := max((opt.Page-1)*opt.Size, 0)
 		base = base.Offset(uint64(offset)).Limit(uint64(opt.Size))
 	}
 
-	return base
+	return base, nil
 }
 
 func (c *Config) GetQueryBase(fields []string, rbac *model.RbacOptions) sq.SelectBuilder {

@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/georgysavva/scany/v2/pgxscan"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 
 	"github.com/webitel/logger/internal/model"
 	"github.com/webitel/logger/internal/storage"
@@ -42,6 +43,22 @@ var (
 		model.LogFields.User:     "log.user_id",
 		model.LogFields.Record:   "log.record_id",
 	}
+	logFieldsSortMap = map[string]string{
+		model.LogFields.Id:       "log.id",
+		model.LogFields.UserIp:   "log.user_ip",
+		model.LogFields.Action:   "log.action",
+		model.LogFields.ConfigId: "log.config_id",
+		model.LogFields.Date:     "log.date",
+		model.LogFields.NewState: "log.new_state",
+		"user_id":                "log.user_id",
+
+		// Lookup columns -- order by name
+		model.LogFields.Object: "log.object_name",
+		model.LogFields.User:   "created_by_name",
+		model.LogFields.Record: "record_name",
+	}
+
+	logSorter = order.New(order.Columns(logFieldsSortMap))
 
 	recordTableMap = map[string]*storage.Table{
 		"cc_queue": {
@@ -117,7 +134,12 @@ func (c *Log) Select(ctx context.Context, opt *model.SearchOptions, filters any)
 		return nil, err
 	}
 
-	base, err := storage.ApplyFiltersToBuilderBulk(c.GetQueryBaseFromSearchOptions(opt), logFieldsFilterMap, filters)
+	query, err := c.GetQueryBaseFromSearchOptions(opt)
+	if err != nil {
+		return nil, err
+	}
+
+	base, err := storage.ApplyFiltersToBuilderBulk(query, logFieldsFilterMap, filters)
 	if err != nil {
 		return nil, err
 	}
@@ -210,46 +232,34 @@ func (c *Log) Delete(ctx context.Context, earlierThan time.Time, configId int) (
 	return int(tag.RowsAffected()), err
 }
 
-func (c *Log) GetQueryBaseFromSearchOptions(opt *model.SearchOptions) sq.SelectBuilder {
-	var fields []string
+func (c *Log) GetQueryBaseFromSearchOptions(opt *model.SearchOptions) (sq.SelectBuilder, error) {
 	if opt == nil {
-		return c.GetQueryBase(c.getFields())
+		return c.GetQueryBase(c.getFields()), nil
 	}
-	for _, v := range opt.Fields {
-		if columnName, ok := logFieldsSelectMap[v]; ok {
-			fields = append(fields, columnName)
-		} else {
-			fields = append(fields, v)
-		}
+
+	fields, err := selectColumns(logFieldsSelectMap, opt.Fields)
+	if err != nil {
+		return sq.SelectBuilder{}, err
 	}
+
 	if len(fields) == 0 {
-		fields = append(fields,
-			c.getFields()...)
+		fields = c.getFields()
 	}
+
 	base := c.GetQueryBase(fields)
 	if opt.Search != "" {
 		base = base.Where(sq.Like{"user_ip": opt.Search + "%"})
 	}
-	if opt.Sort != "" {
-		splitted := strings.Split(opt.Sort, ":")
-		if len(splitted) == 2 {
-			order := splitted[0]
-			column := splitted[1]
-			// Lookup columns -- order by name
-			switch column {
-			case model.LogFields.User:
-				column = "created_by_name"
-			case model.LogFields.Object:
-				column = "object_name"
-			case model.LogFields.Record:
-				column = "record_name"
-			case "user_id":
-				column = "created_by_id"
-			}
-			base = base.OrderBy(fmt.Sprintf("%s %s", column, order))
-		}
 
+	clause, err := orderBy(logSorter, opt.Sort)
+	if err != nil {
+		return sq.SelectBuilder{}, err
 	}
+
+	if clause != "" {
+		base = base.OrderBy(clause)
+	}
+
 	offset := (opt.Page - 1) * opt.Size
 	if offset < 0 {
 		offset = 0
@@ -257,7 +267,8 @@ func (c *Log) GetQueryBaseFromSearchOptions(opt *model.SearchOptions) sq.SelectB
 	if opt.Size != 0 {
 		base = base.Limit(uint64(opt.Size + 1))
 	}
-	return base.Offset(uint64(offset))
+
+	return base.Offset(uint64(offset)), nil
 }
 
 func (c *Log) GetQueryBase(fields []string) sq.SelectBuilder {

@@ -6,13 +6,15 @@ import (
 	"fmt"
 	"time"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/georgysavva/scany/v2/pgxscan"
 	"github.com/jackc/pgx/v5"
-	"github.com/webitel/logger/internal/storage"
-
-	sq "github.com/Masterminds/squirrel"
 	"github.com/lib/pq"
+
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
+
 	"github.com/webitel/logger/internal/model"
+	"github.com/webitel/logger/internal/storage"
 )
 
 type Config struct {
@@ -76,6 +78,11 @@ var (
 		model.ConfigFields.Object:  "object.name",
 		model.ConfigFields.Storage: "storage.name",
 	}
+
+	configSorter = order.New(
+		order.Columns(configFieldsSortMap),
+		order.WithDefaults(order.Field{Name: model.ConfigFields.Object, Dir: order.Asc}),
+	)
 )
 
 // region CONSTRUCTOR
@@ -454,16 +461,12 @@ func (c *Config) GetQueryBaseFromSearchOptions(opt *model.SearchOptions, rbac *m
 		base = base.Where(sq.ILike{"object.name": opt.Search + "%"})
 	}
 
-	orderBy, err := orderByClause(configFieldsSortMap, opt.Sort)
+	clause, err := orderBy(configSorter, opt.Sort)
 	if err != nil {
 		return sq.SelectBuilder{}, err
 	}
 
-	if orderBy == "" {
-		orderBy = configFieldsSortMap[model.ConfigFields.Object]
-	}
-
-	base = base.OrderBy(orderBy)
+	base = base.OrderBy(clause)
 
 	if opt.Size > 0 {
 		offset := max((opt.Page-1)*opt.Size, 0)

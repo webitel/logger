@@ -10,6 +10,8 @@ import (
 	"github.com/georgysavva/scany/v2/pgxscan"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
+
 	"github.com/webitel/logger/internal/model"
 	"github.com/webitel/logger/internal/storage"
 	storageerrors "github.com/webitel/logger/internal/storage/errors"
@@ -55,6 +57,8 @@ var (
 		model.LogFields.User:   "created_by_name",
 		model.LogFields.Record: "record_name",
 	}
+
+	logSorter = order.New(order.Columns(logFieldsSortMap))
 
 	recordTableMap = map[string]*storage.Table{
 		"cc_queue": {
@@ -246,13 +250,13 @@ func (c *Log) GetQueryBaseFromSearchOptions(opt *model.SearchOptions) (sq.Select
 		base = base.Where(sq.Like{"user_ip": opt.Search + "%"})
 	}
 
-	orderBy, err := orderByClause(logFieldsSortMap, opt.Sort)
+	clause, err := orderBy(logSorter, opt.Sort)
 	if err != nil {
 		return sq.SelectBuilder{}, err
 	}
 
-	if orderBy != "" {
-		base = base.OrderBy(orderBy)
+	if clause != "" {
+		base = base.OrderBy(clause)
 	}
 
 	offset := (opt.Page - 1) * opt.Size

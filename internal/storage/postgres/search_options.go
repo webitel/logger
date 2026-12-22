@@ -1,7 +1,7 @@
 package postgres
 
 import (
-	"strings"
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
 
 	storageerrors "github.com/webitel/logger/internal/storage/errors"
 )
@@ -27,19 +27,13 @@ func selectColumns(allowed map[string]string, fields []string) ([]string, error)
 	return columns, nil
 }
 
-// orderByClause maps a sort option in the "ORDER:field" form, as produced by
-// model.ConvertSort, to an ORDER BY expression. It returns an empty string
-// when the option has no such form.
-func orderByClause(allowed map[string]string, sort string) (string, error) {
-	order, field, ok := strings.Cut(sort, ":")
-	if !ok {
-		return "", nil
+// orderBy resolves a sort option to an ORDER BY expression. It returns an empty
+// string when neither the option nor the sorter defaults set an order.
+func orderBy(sorter *order.Sorter, sort string) (string, error) {
+	clause, err := sorter.SQL([]string{sort})
+	if err != nil {
+		return "", storageerrors.NewDBBadRequestError(invalidSortErrorID, sort)
 	}
 
-	column, ok := allowed[field]
-	if !ok {
-		return "", storageerrors.NewDBBadRequestError(invalidSortErrorID, field)
-	}
-
-	return column + " " + order, nil
+	return clause, nil
 }

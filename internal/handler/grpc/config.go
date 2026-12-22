@@ -285,10 +285,8 @@ func (s *ConfigService) Marshal(models ...*model.Config) ([]*proto.Config, error
 }
 
 func ExtractSearchOptions(t model.Searcher) *model.SearchOptions {
-	var res model.SearchOptions
-	if t.GetSort() != "" {
-		res.Sort = model.ConvertSort(t.GetSort())
-	}
+	res := model.SearchOptions{Sort: t.GetSort()}
+
 	if t.GetSize() <= 0 || t.GetSize() > model.MaxPageSize {
 		res.Size = model.DefaultPageSize
 	} else {

@@ -3,8 +3,12 @@ package postgres
 import (
 	"context"
 	"errors"
+
 	"github.com/Masterminds/squirrel"
 	"github.com/georgysavva/scany/v2/pgxscan"
+
+	"github.com/webitel/webitel-go-kit/pkg/sqlkit/order"
+
 	"github.com/webitel/logger/internal/model"
 	"github.com/webitel/logger/internal/storage"
 )
@@ -40,6 +44,8 @@ var (
 		model.LoginAttemptFields.DomainName: "login_attempt.domain_name",
 		model.LoginAttemptFields.Details:    "login_attempt.details",
 	}
+
+	loginAttemptSorter = order.New(order.Columns(loginAttemptFilterMap))
 )
 
 type LoginAttemptStore struct {
@@ -132,13 +138,13 @@ func (l *LoginAttemptStore) GetQueryBaseFromSearchOptions(opt *model.SearchOptio
 		base = base.Where(squirrel.Like{loginAttemptFilterMap[model.LoginAttemptFields.UserName]: opt.Search + "%"})
 	}
 
-	orderBy, err := orderByClause(loginAttemptFilterMap, opt.Sort)
+	clause, err := orderBy(loginAttemptSorter, opt.Sort)
 	if err != nil {
 		return squirrel.SelectBuilder{}, err
 	}
 
-	if orderBy != "" {
-		base = base.OrderBy(orderBy)
+	if clause != "" {
+		base = base.OrderBy(clause)
 	}
 
 	offset := (opt.Page - 1) * opt.Size

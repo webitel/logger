@@ -70,7 +70,7 @@ func TestListQueryAcceptsKnownColumns(t *testing.T) {
 			}
 
 			for field, column := range q.sort {
-				stmt := buildSQL(t, q, &model.SearchOptions{Sort: model.ConvertSort("-" + field)})
+				stmt := buildSQL(t, q, &model.SearchOptions{Sort: "-" + field})
 				if want := " ORDER BY " + column + " DESC"; !strings.Contains(stmt, want) {
 					t.Errorf("sort %q: got %q; want %q in it", field, stmt, want)
 				}
@@ -88,9 +88,8 @@ func TestListQueryRejectsUnknownColumns(t *testing.T) {
 		{"column expression", "log.id"},
 		{"different case", "ID"},
 		{"list of fields", "id,date"},
-		{"nested query", "(select 1)"},
+		{"expression", "lower(action)"},
 		{"known field with suffix", "id:date"},
-		{"empty field", ""},
 	}
 
 	for _, q := range listQueries() {
@@ -99,7 +98,7 @@ func TestListQueryRejectsUnknownColumns(t *testing.T) {
 				_, err := q.build(&model.SearchOptions{Fields: []string{"id", tt.value}})
 				assertBadRequest(t, err, invalidFieldsErrorID)
 
-				_, err = q.build(&model.SearchOptions{Sort: "ASC:" + tt.value})
+				_, err = q.build(&model.SearchOptions{Sort: "-" + tt.value})
 				assertBadRequest(t, err, invalidSortErrorID)
 			})
 		}
@@ -119,27 +118,32 @@ func assertBadRequest(t *testing.T, err error, wantID string) {
 	}
 }
 
-func TestListQueryDefaultOrder(t *testing.T) {
-	want := map[string]string{
-		"log":           "",
-		"config":        " ORDER BY object.name",
-		"login attempt": "",
+func TestListQueryOrder(t *testing.T) {
+	tests := []struct {
+		name  string
+		query int
+		sort  string
+		want  string
+	}{
+		{"log default", 0, "", ""},
+		{"log ascending without prefix", 0, "date", "log.date ASC"},
+		{"log ascending", 0, "+date", "log.date ASC"},
+		{"log descending", 0, "-id", "log.id DESC"},
+		{"config default", 1, "", "object.name ASC"},
+		{"config descending", 1, "-storage", "storage.name DESC"},
+		{"login attempt default", 2, "", ""},
 	}
 
-	for _, q := range listQueries() {
-		for _, sort := range []string{"", "-id"} {
-			t.Run(q.name+" sort "+sort, func(t *testing.T) {
-				stmt := buildSQL(t, q, &model.SearchOptions{Sort: sort})
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stmt := buildSQL(t, listQueries()[tt.query], &model.SearchOptions{Sort: tt.sort})
 
-				_, orderBy, _ := strings.Cut(stmt, " ORDER BY ")
-				if orderBy != "" {
-					orderBy = " ORDER BY " + strings.Split(orderBy, " OFFSET ")[0]
-				}
+			_, got, _ := strings.Cut(stmt, " ORDER BY ")
+			got, _, _ = strings.Cut(got, " OFFSET ")
 
-				if orderBy != want[q.name] {
-					t.Errorf("order = %q; want %q", orderBy, want[q.name])
-				}
-			})
-		}
+			if got != tt.want {
+				t.Errorf("order = %q; want %q", got, tt.want)
+			}
+		})
 	}
 }

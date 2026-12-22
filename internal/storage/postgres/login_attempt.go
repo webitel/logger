@@ -3,12 +3,10 @@ package postgres
 import (
 	"context"
 	"errors"
-	"fmt"
 	"github.com/Masterminds/squirrel"
 	"github.com/georgysavva/scany/v2/pgxscan"
 	"github.com/webitel/logger/internal/model"
 	"github.com/webitel/logger/internal/storage"
-	"strings"
 )
 
 var (
@@ -91,7 +89,13 @@ func (l *LoginAttemptStore) Select(ctx context.Context, searchOpts *model.Search
 	if err != nil {
 		return nil, err
 	}
-	base, err := storage.ApplyFiltersToBuilderBulk(l.GetQueryBaseFromSearchOptions(searchOpts), loginAttemptFilterMap, filters)
+
+	builder, err := l.GetQueryBaseFromSearchOptions(searchOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	base, err := storage.ApplyFiltersToBuilderBulk(builder, loginAttemptFilterMap, filters)
 	if err != nil {
 		return nil, err
 	}
@@ -109,42 +113,34 @@ func (l *LoginAttemptStore) Select(ctx context.Context, searchOpts *model.Search
 	return attempts, nil
 }
 
-func (l *LoginAttemptStore) GetQueryBaseFromSearchOptions(opt *model.SearchOptions) squirrel.SelectBuilder {
-	var fields []string
+func (l *LoginAttemptStore) GetQueryBaseFromSearchOptions(opt *model.SearchOptions) (squirrel.SelectBuilder, error) {
 	if opt == nil {
-		return l.GetQueryBase(l.getFields())
+		return l.GetQueryBase(l.getFields()), nil
 	}
-	for _, v := range opt.Fields {
-		if columnName, ok := loginAttemptSelectMap[v]; ok {
-			fields = append(fields, columnName)
-		} else {
-			fields = append(fields, v)
-		}
+
+	fields, err := selectColumns(loginAttemptSelectMap, opt.Fields)
+	if err != nil {
+		return squirrel.SelectBuilder{}, err
 	}
+
 	if len(fields) == 0 {
-		fields = append(fields,
-			l.getFields()...)
+		fields = l.getFields()
 	}
+
 	base := l.GetQueryBase(fields)
 	if opt.Search != "" {
 		base = base.Where(squirrel.Like{loginAttemptFilterMap[model.LoginAttemptFields.UserName]: opt.Search + "%"})
 	}
-	if opt.Sort != "" {
-		splitted := strings.Split(opt.Sort, ":")
-		if len(splitted) == 2 {
-			order := splitted[0]
-			column := splitted[1]
-			// Lookup columns -- order by name
-			switch column {
-			case model.LoginAttemptFields.UserName:
-				column = "user_name"
-			case model.LoginAttemptFields.Date:
-				column = "date"
-			}
-			base = base.OrderBy(fmt.Sprintf("%s %s", column, order))
-		}
 
+	orderBy, err := orderByClause(loginAttemptFilterMap, opt.Sort)
+	if err != nil {
+		return squirrel.SelectBuilder{}, err
 	}
+
+	if orderBy != "" {
+		base = base.OrderBy(orderBy)
+	}
+
 	offset := (opt.Page - 1) * opt.Size
 	if offset < 0 {
 		offset = 0
@@ -152,7 +148,8 @@ func (l *LoginAttemptStore) GetQueryBaseFromSearchOptions(opt *model.SearchOptio
 	if opt.Size != 0 {
 		base = base.Limit(uint64(opt.Size + 1))
 	}
-	return base.Offset(uint64(offset))
+
+	return base.Offset(uint64(offset)), nil
 }
 
 func (l *LoginAttemptStore) GetQueryBase(fields []string) squirrel.SelectBuilder {

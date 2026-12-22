@@ -5,6 +5,7 @@ import (
 	proto "github.com/webitel/logger/api/logger"
 	autherrors "github.com/webitel/logger/internal/auth/errors"
 	"github.com/webitel/logger/internal/handler/grpc/errors"
+	storageerrors "github.com/webitel/logger/internal/storage/errors"
 	_ "github.com/webitel/webitel-go-kit/infra/otel/sdk/trace/otlp"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -58,6 +59,8 @@ func unaryInterceptor(ctx context.Context,
 			return nil, status.Error(httpCodeToGrpc(typedErr.GetStatusCode()), typedErr.ToJson())
 		case *autherrors.AuthorizationError:
 			return nil, status.Error(httpCodeToGrpc(typedErr.GetStatusCode()), typedErr.ToJson())
+		case *storageerrors.DBBadRequestError:
+			return nil, status.Error(codes.InvalidArgument, errors.NewBadRequestError(typedErr.ID, typedErr.Message).ToJson())
 		default:
 			slog.ErrorContext(ctx, typedErr.Error())
 			return nil, errors.ErrInternal

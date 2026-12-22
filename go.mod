@@ -1,6 +1,6 @@
 module github.com/webitel/logger
 
-go 1.24.0
+go 1.25.0
 
 require (
 	github.com/BoRuDar/configuration/v4 v4.5.1
@@ -16,6 +16,7 @@ require (
 	github.com/rabbitmq/amqp091-go v1.10.0
 	github.com/webitel/webitel-go-kit/infra/otel v0.0.0-20250605113615-1ee94622655d
 	github.com/webitel/webitel-go-kit/infra/pubsub/rabbitmq v0.0.0-20250605113615-1ee94622655d
+	github.com/webitel/webitel-go-kit/pkg/sqlkit v0.1.1
 	github.com/webitel/webitel-go-kit/pkg/watcher v0.0.0-20250605113615-1ee94622655d
 	go.opentelemetry.io/contrib/bridges/otelslog v0.11.0
 	go.opentelemetry.io/otel v1.37.0

@@ -128,13 +128,13 @@ func (a *App) UpdateConfigWatchers(ctx context.Context, oldConfig, newConfig *mo
 		a.DeleteWatchers(configId)
 		slog.InfoContext(ctx, fmt.Sprintf("config with id %d disabled... watchers have been deleted !", configId))
 	} else if newConfig.Enabled && oldConfig.Enabled || (newConfig.Enabled && !oldConfig.Enabled) { // status wasn't changed and it's still enabled OR changed to enabled
-		// if days to store changed, then we need to update cleaner worker
-		if newConfig.DaysToStore != oldConfig.DaysToStore {
+		// if days to store or version keep changed, then we need to update cleaner worker
+		if newConfig.DaysToStore != oldConfig.DaysToStore || newConfig.VersionKeep != oldConfig.VersionKeep {
 			// if cleaned exists update, otherwise insert new
 			if a.GetLogCleaner(configId) != nil {
-				a.UpdateLogCleanerWithNewInterval(ctx, configId, newConfig.DaysToStore)
+				a.UpdateLogCleanerWithNewInterval(ctx, configId, newConfig.DaysToStore, newConfig.VersionKeep)
 			} else {
-				a.InsertLogCleaner(configId, nil, newConfig.DaysToStore)
+				a.InsertLogCleaner(configId, nil, newConfig.DaysToStore, newConfig.VersionKeep)
 			}
 		}
 		// find uploader params, if exists then update params otherwise insert new
@@ -189,7 +189,7 @@ func (a *App) CreateConfig(ctx context.Context, in *model.Config) (*model.Config
 		return nil, err
 	}
 	if newModel.Enabled {
-		a.InsertLogCleaner(newModel.Id, nil, newModel.DaysToStore)
+		a.InsertLogCleaner(newModel.Id, nil, newModel.DaysToStore, newModel.VersionKeep)
 		a.InsertLogUploader(newModel.Id, nil, &watcher.UploadWatcherParams{
 			StorageId:    newModel.Storage.GetId(),
 			Period:       newModel.Period,

@@ -257,6 +257,7 @@ type Config struct {
 	Description   string                 `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
 	LogsSize      string                 `protobuf:"bytes,8,opt,name=logs_size,json=logsSize,proto3" json:"logs_size,omitempty"`
 	LogsCount     int64                  `protobuf:"varint,9,opt,name=logs_count,json=logsCount,proto3" json:"logs_count,omitempty"`
+	VersionKeep   int32                  `protobuf:"varint,10,opt,name=version_keep,json=versionKeep,proto3" json:"version_keep,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -350,6 +351,13 @@ func (x *Config) GetLogsSize() string {
 func (x *Config) GetLogsCount() int64 {
 	if x != nil {
 		return x.LogsCount
+	}
+	return 0
+}
+
+func (x *Config) GetVersionKeep() int32 {
+	if x != nil {
+		return x.VersionKeep
 	}
 	return 0
 }
@@ -727,6 +735,7 @@ type UpdateConfigRequest struct {
 	Period        int32                  `protobuf:"varint,4,opt,name=period,proto3" json:"period,omitempty"`
 	Storage       *Lookup                `protobuf:"bytes,5,opt,name=storage,proto3" json:"storage,omitempty"`
 	Description   string                 `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
+	VersionKeep   int32                  `protobuf:"varint,7,opt,name=version_keep,json=versionKeep,proto3" json:"version_keep,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -803,6 +812,13 @@ func (x *UpdateConfigRequest) GetDescription() string {
 	return ""
 }
 
+func (x *UpdateConfigRequest) GetVersionKeep() int32 {
+	if x != nil {
+		return x.VersionKeep
+	}
+	return 0
+}
+
 type PatchConfigRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ConfigId      int32                  `protobuf:"varint,1,opt,name=config_id,json=configId,proto3" json:"config_id,omitempty"`
@@ -812,6 +828,7 @@ type PatchConfigRequest struct {
 	Storage       *Lookup                `protobuf:"bytes,5,opt,name=storage,proto3" json:"storage,omitempty"`
 	Description   string                 `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
 	Fields        []string               `protobuf:"bytes,7,rep,name=fields,proto3" json:"fields,omitempty"`
+	VersionKeep   int32                  `protobuf:"varint,8,opt,name=version_keep,json=versionKeep,proto3" json:"version_keep,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -895,6 +912,13 @@ func (x *PatchConfigRequest) GetFields() []string {
 	return nil
 }
 
+func (x *PatchConfigRequest) GetVersionKeep() int32 {
+	if x != nil {
+		return x.VersionKeep
+	}
+	return 0
+}
+
 type CreateConfigRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Object        *Lookup                `protobuf:"bytes,1,opt,name=object,proto3" json:"object,omitempty"`
@@ -903,6 +927,7 @@ type CreateConfigRequest struct {
 	Period        int32                  `protobuf:"varint,4,opt,name=period,proto3" json:"period,omitempty"`
 	Storage       *Lookup                `protobuf:"bytes,5,opt,name=storage,proto3" json:"storage,omitempty"`
 	Description   string                 `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
+	VersionKeep   int32                  `protobuf:"varint,7,opt,name=version_keep,json=versionKeep,proto3" json:"version_keep,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -979,6 +1004,13 @@ func (x *CreateConfigRequest) GetDescription() string {
 	return ""
 }
 
+func (x *CreateConfigRequest) GetVersionKeep() int32 {
+	if x != nil {
+		return x.VersionKeep
+	}
+	return 0
+}
+
 var File_config_service_proto protoreflect.FileDescriptor
 
 const file_config_service_proto_rawDesc = "" +
@@ -997,7 +1029,7 @@ const file_config_service_proto_rawDesc = "" +
 	"\x01q\x18\x04 \x01(\tR\x01q\x12\x12\n" +
 	"\x04sort\x18\x05 \x01(\tR\x04sort\x12\x16\n" +
 	"\x06fields\x18\x06 \x03(\tR\x06fields\"\a\n" +
-	"\x05Empty\"\x9e\x02\n" +
+	"\x05Empty\"\xc1\x02\n" +
 	"\x06Config\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12&\n" +
 	"\x06object\x18\x02 \x01(\v2\x0e.logger.LookupR\x06object\x12\x18\n" +
@@ -1008,7 +1040,9 @@ const file_config_service_proto_rawDesc = "" +
 	"\vdescription\x18\a \x01(\tR\vdescription\x12\x1b\n" +
 	"\tlogs_size\x18\b \x01(\tR\blogsSize\x12\x1d\n" +
 	"\n" +
-	"logs_count\x18\t \x01(\x03R\tlogsCount\"2\n" +
+	"logs_count\x18\t \x01(\x03R\tlogsCount\x12!\n" +
+	"\fversion_keep\x18\n" +
+	" \x01(\x05R\vversionKeep\"2\n" +
 	"\x13DeleteConfigRequest\x12\x1b\n" +
 	"\tconfig_id\x18\x01 \x01(\x05R\bconfigId\"-\n" +
 	"\fConfigStatus\x12\x1d\n" +
@@ -1031,14 +1065,15 @@ const file_config_service_proto_rawDesc = "" +
 	"\x01q\x18\x03 \x01(\tR\x01q\x12\x12\n" +
 	"\x04sort\x18\x04 \x01(\tR\x04sort\x12\x16\n" +
 	"\x06fields\x18\x05 \x03(\tR\x06fields\x126\n" +
-	"\x06object\x18\x06 \x03(\x0e2\x1e.logger.AvailableSystemObjectsR\x06object\"\xd4\x01\n" +
+	"\x06object\x18\x06 \x03(\x0e2\x1e.logger.AvailableSystemObjectsR\x06object\"\xf7\x01\n" +
 	"\x13UpdateConfigRequest\x12\x1b\n" +
 	"\tconfig_id\x18\x01 \x01(\x05R\bconfigId\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\"\n" +
 	"\rdays_to_store\x18\x03 \x01(\x05R\vdaysToStore\x12\x16\n" +
 	"\x06period\x18\x04 \x01(\x05R\x06period\x12(\n" +
 	"\astorage\x18\x05 \x01(\v2\x0e.logger.LookupR\astorage\x12 \n" +
-	"\vdescription\x18\x06 \x01(\tR\vdescription\"\xeb\x01\n" +
+	"\vdescription\x18\x06 \x01(\tR\vdescription\x12!\n" +
+	"\fversion_keep\x18\a \x01(\x05R\vversionKeep\"\x8e\x02\n" +
 	"\x12PatchConfigRequest\x12\x1b\n" +
 	"\tconfig_id\x18\x01 \x01(\x05R\bconfigId\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\"\n" +
@@ -1046,14 +1081,16 @@ const file_config_service_proto_rawDesc = "" +
 	"\x06period\x18\x04 \x01(\x05R\x06period\x12(\n" +
 	"\astorage\x18\x05 \x01(\v2\x0e.logger.LookupR\astorage\x12 \n" +
 	"\vdescription\x18\x06 \x01(\tR\vdescription\x12\x16\n" +
-	"\x06fields\x18\a \x03(\tR\x06fields\"\xdf\x01\n" +
+	"\x06fields\x18\a \x03(\tR\x06fields\x12!\n" +
+	"\fversion_keep\x18\b \x01(\x05R\vversionKeep\"\x82\x02\n" +
 	"\x13CreateConfigRequest\x12&\n" +
 	"\x06object\x18\x01 \x01(\v2\x0e.logger.LookupR\x06object\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\"\n" +
 	"\rdays_to_store\x18\x03 \x01(\x05R\vdaysToStore\x12\x16\n" +
 	"\x06period\x18\x04 \x01(\x05R\x06period\x12(\n" +
 	"\astorage\x18\x05 \x01(\v2\x0e.logger.LookupR\astorage\x12 \n" +
-	"\vdescription\x18\x06 \x01(\tR\vdescription2\xcf\x06\n" +
+	"\vdescription\x18\x06 \x01(\tR\vdescription\x12!\n" +
+	"\fversion_keep\x18\a \x01(\x05R\vversionKeep2\xcf\x06\n" +
 	"\rConfigService\x12b\n" +
 	"\fUpdateConfig\x12\x1b.logger.UpdateConfigRequest\x1a\x0e.logger.Config\"%\x82\xd3\xe4\x93\x02\x1f:\x01*\x1a\x1a/logger/config/{config_id}\x12`\n" +
 	"\vPatchConfig\x12\x1a.logger.PatchConfigRequest\x1a\x0e.logger.Config\"%\x82\xd3\xe4\x93\x02\x1f:\x01*2\x1a/logger/config/{config_id}\x12V\n" +

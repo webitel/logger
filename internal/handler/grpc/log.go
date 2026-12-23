@@ -23,7 +23,7 @@ const ScmObjectName = "schema"
 type LogManager interface {
 	SearchLogs(ctx context.Context, searchOpt *model.SearchOptions, filters *model.LogFilters) ([]*model.Log, error)
 	GetLog(ctx context.Context, id int) (*model.Log, error)
-	DeleteLogs(ctx context.Context, configId int, earlierThan time.Time) (int, error)
+	DeleteLogs(ctx context.Context, configId int, earlierThan time.Time, versionKeep int) (int, error)
 }
 
 type LoggerService struct {

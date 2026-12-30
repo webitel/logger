@@ -213,14 +213,15 @@ func (c *Log) InsertBulk(ctx context.Context, logs []*model.Log, domainId int) (
 
 }
 
-func (c *Log) Delete(ctx context.Context, earlierThan time.Time, configId int, versionKeep int) (int, error) {
+func (c *Log) Delete(ctx context.Context, earlierThan time.Time, configID, versionKeep int) (int, error) {
 	db, err := c.storage.Database()
 	if err != nil {
 		return 0, err
 	}
 
 	query := `DELETE FROM logger.log WHERE log.date < $1 AND log.config_id = $2 `
-	args := []any{earlierThan, configId}
+	args := []any{earlierThan, configID}
+
 	if versionKeep > 0 {
 		query = `DELETE FROM logger.log l
 			USING (SELECT id,
@@ -232,8 +233,10 @@ func (c *Log) Delete(ctx context.Context, earlierThan time.Time, configId int, v
 				   WINDOW w AS (PARTITION BY record_id ORDER BY date DESC, id DESC)) r
 			WHERE l.id = r.id AND l.date < $1 AND l.config_id = $2
 			  AND (r.rn > $3 OR r.last_action = 'delete')`
+
 		args = append(args, versionKeep)
 	}
+
 	tag, err := db.Exec(ctx, query, args...)
 	if err != nil {
 		return 0, err

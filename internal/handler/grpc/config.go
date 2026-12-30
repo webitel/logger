@@ -257,6 +257,7 @@ func (s *ConfigService) ConvertCreateConfigMessageToModel(in *proto.CreateConfig
 	if in.GetDaysToStore() <= 0 {
 		return nil, errors.New("days to store should be greater than one")
 	}
+
 	if err := checkVersionKeep(in.GetVersionKeep()); err != nil {
 		return nil, err
 	}
@@ -277,6 +278,7 @@ func checkVersionKeep(v int32) error {
 	if v < 0 || v > model.MaxVersionKeep {
 		return grpcerrors.NewBadRequestError("app.api_config.check_args.version_keep.error", fmt.Sprintf("version_keep should be between 0 and %d", model.MaxVersionKeep))
 	}
+
 	return nil
 }
 

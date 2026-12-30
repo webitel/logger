@@ -61,9 +61,10 @@ func (a *App) DeleteWatchers(configId ...int) {
 
 // region LOG CLEANER
 
-func (a *App) InsertLogCleaner(configId int, startParams *watcher.StarterParams, daysToStore, versionKeep int) {
-	name := FormatKey(DeleteWatcherPrefix, configId)
-	a.logCleaners[name] = watcher.NewWatcher(name, startParams, &watcher.CustomExecutionParams{ExecuteImmediately: true}, time.Hour*24, a.BuildLogCleanerFunction(configId, daysToStore, versionKeep))
+func (a *App) InsertLogCleaner(configID int, startParams *watcher.StarterParams, daysToStore, versionKeep int) {
+	name := FormatKey(DeleteWatcherPrefix, configID)
+
+	a.logCleaners[name] = watcher.NewWatcher(name, startParams, &watcher.CustomExecutionParams{ExecuteImmediately: true}, time.Hour*24, a.BuildLogCleanerFunction(configID, daysToStore, versionKeep))
 	go a.logCleaners[name].Start()
 }
 
@@ -89,29 +90,29 @@ func (a *App) DeleteLogCleaner(configId ...int) {
 
 }
 
-func (a *App) UpdateLogCleanerWithNewInterval(ctx context.Context, configId, daysToStore, versionKeep int) {
-	name := FormatKey(DeleteWatcherPrefix, configId)
+func (a *App) UpdateLogCleanerWithNewInterval(ctx context.Context, configID, daysToStore, versionKeep int) {
+	name := FormatKey(DeleteWatcherPrefix, configID)
 	val, ok := a.logCleaners[name]
 	if !ok {
 		return
 	}
 	val.Stop()
 	delete(a.logCleaners, name)
-	a.InsertLogCleaner(configId, nil, daysToStore, versionKeep)
+	a.InsertLogCleaner(configID, nil, daysToStore, versionKeep)
 	slog.InfoContext(ctx, fmt.Sprintf("[%s]: recreated with new parameters", name))
 }
 
-func (a *App) BuildLogCleanerFunction(configId, daysToStore, versionKeep int) watcher.Routine {
-	name := FormatKey(DeleteWatcherPrefix, configId)
+func (a *App) BuildLogCleanerFunction(configID, daysToStore, versionKeep int) watcher.Routine {
+	name := FormatKey(DeleteWatcherPrefix, configID)
 	logAttr := slog.Group(
 		"worker",
 		slog.String("name", name),
-		slog.Int("config_id", configId),
+		slog.Int("config_id", configID),
 		slog.Int("period", daysToStore),
 		slog.Int("version_keep", versionKeep),
 	)
 	return func() {
-		res, err := a.DeleteLogs(context.Background(), configId, time.Now().AddDate(0, 0, -daysToStore), versionKeep)
+		res, err := a.DeleteLogs(context.Background(), configID, time.Now().AddDate(0, 0, -daysToStore), versionKeep)
 		if err != nil {
 			slog.Warn(fmt.Sprintf("[%s]: %s", name, err.Error()), logAttr)
 		} else {

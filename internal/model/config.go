@@ -2,6 +2,9 @@ package model
 
 import "time"
 
+// MaxVersionKeep is the upper bound of Config.VersionKeep.
+const MaxVersionKeep = 100
+
 type Config struct {
 	*Storage
 	*Author
@@ -12,6 +15,7 @@ type Config struct {
 	UpdatedAt         *time.Time
 	Enabled           bool
 	DaysToStore       int
+	VersionKeep       int
 	Period            int
 	NextUploadOn      *time.Time
 	StorageId         *int
@@ -98,6 +102,7 @@ var ConfigFields = struct {
 	UpdatedBy       string
 	Enabled         string
 	DaysToStore     string
+	VersionKeep     string
 	Period          string
 	NextUploadOn    string
 	Storage         string
@@ -115,6 +120,7 @@ var ConfigFields = struct {
 	UpdatedBy:       "updated_by",
 	Enabled:         "enabled",
 	DaysToStore:     "days_to_store",
+	VersionKeep:     "version_keep",
 	Period:          "period",
 	NextUploadOn:    "next_upload_on",
 	Storage:         "storage",
@@ -135,6 +141,7 @@ func GetConfigFields() []string {
 		ConfigFields.UpdatedBy,
 		ConfigFields.Enabled,
 		ConfigFields.DaysToStore,
+		ConfigFields.VersionKeep,
 		ConfigFields.Period,
 		ConfigFields.NextUploadOn,
 		ConfigFields.Storage,

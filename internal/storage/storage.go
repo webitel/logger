@@ -28,7 +28,7 @@ type LogStore interface {
 	Select(ctx context.Context, opt *model.SearchOptions, filters any) ([]*model.Log, error)
 	Get(ctx context.Context, id int) (*model.Log, error)
 	InsertBulk(ctx context.Context, log []*model.Log, domainId int) (int, error)
-	Delete(ctx context.Context, earlierThan time.Time, configId int) (int, error)
+	Delete(ctx context.Context, earlierThan time.Time, configId int, versionKeep int) (int, error)
 }
 
 type ConfigStore interface {

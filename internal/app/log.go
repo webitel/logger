@@ -73,11 +73,12 @@ func (a *App) CreateLog(ctx context.Context, log *model.Log, domainId int) error
 	return nil
 }
 
-func (a *App) DeleteLogs(ctx context.Context, configId int, earlierThan time.Time) (int, error) {
+func (a *App) DeleteLogs(ctx context.Context, configID int, earlierThan time.Time, versionKeep int) (int, error) {
 	if earlierThan.IsZero() {
 		earlierThan = time.Now()
 	}
-	affected, err := a.storage.Log().Delete(ctx, earlierThan, configId)
+
+	affected, err := a.storage.Log().Delete(ctx, earlierThan, configID, versionKeep)
 	if err != nil {
 		return 0, err
 	}
